@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flip 7 – scores</title>
+<meta name="theme-color" content="#101b30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Flip 7">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" id="ati" href="icon.svg">
+<meta name="claude:search" content="Feuille de score pour le jeu de cartes Flip 7, pensée pour le téléphone. On choisit le nombre de joueurs et leurs prénoms, puis on saisit les points de chaque joueur à chaque manche et les totaux s'additionnent automatiquement jusqu'à l'objectif. Thème sombre bleu nuit et jaune, avec classement, historique des manches et barre de progression par joueur.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b30;color:#f8fafc;font-family:system-ui,sans-serif}
+main{max-width:550px;margin:auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:30px;font-weight:950;letter-spacing:-1.5px;margin:0;font-style:italic}
+h1 span{color:#ffcb45}
+h2{font-size:15px;color:#97abc7;font-weight:700;margin:22px 0 10px}
+.goal{color:#ffda79;background:#ffffff0d;padding:8px 12px;border-radius:20px;font-size:12px;font-weight:700}
+button{border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:11px;touch-action:manipulation}
+button:disabled{opacity:.3;cursor:default}
+input{height:44px;border-radius:10px;border:1px solid #40536e;background:#223450;color:white;font:700 17px system-ui;outline:none}
+input:focus{border-color:#ffcb45;background:#33435b;box-shadow:0 0 0 2px #ffcb4525}
+input::placeholder{color:#71829b;font-weight:500}
+.avatar{display:grid;place-items:center;flex-shrink:0;width:29px;height:29px;border-radius:9px;font-size:12px;font-weight:800}
+.big{width:100%;background:#ffcb45;color:#182238;padding:15px;margin:15px 0 8px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>FLIP <span>7</span></h1><div class="goal" id="goalTag"></div></header>
+
+<style>
+.card{background:#1d2c46;border-radius:15px;padding:14px}
+.count{display:flex;align-items:center;justify-content:space-between}
+.count b{font-size:34px;font-weight:900;font-variant-numeric:tabular-nums}
+.count button{background:#304361;color:white;width:52px;height:48px;font-size:26px}
+.count small{display:block;color:#97abc7;font-size:12px;font-weight:600;text-align:center}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.who input{flex:1;padding:0 12px;text-align:left}
+.goalrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.goalrow input{width:100px;text-align:center}
+#setupMsg{color:#ff9aa6;text-align:center;font-size:13px;min-height:18px}
+#resume{width:100%;background:#1d2c46;color:#b9c9df;padding:13px;font-size:14px}
+</style>
+<section id="setup" hidden>
+ <div class="card count">
+  <button id="minus" aria-label="Un joueur de moins">−</button>
+  <div><b id="nb">4</b><small>joueurs</small></div>
+  <button id="plus" aria-label="Un joueur de plus">+</button>
+ </div>
+ <h2>Prénoms</h2>
+ <div id="who"></div>
+ <h2>Objectif</h2>
+ <div class="card goalrow"><span>Points pour gagner</span><input id="goalIn" inputmode="numeric" maxlength="4" value="200" aria-label="Points pour gagner"></div>
+ <button class="big" id="go">C'est parti →</button>
+ <div id="setupMsg" aria-live="polite"></div>
+ <button id="resume" hidden>← Revenir à la partie en cours</button>
+</section>
+
+<style>
+.nav{display:flex;align-items:center;justify-content:space-between;background:#1d2c46;padding:9px;border-radius:15px;margin-bottom:14px}
+.nav button{background:#304361;color:white;width:44px;height:40px;font-size:22px}
+#round{font-size:17px;font-weight:800}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{color:#97abc7;font-size:11px;text-transform:uppercase;letter-spacing:1px;padding:8px 2px}
+th:first-child{text-align:left;width:43%}
+th:nth-child(2){width:29%}
+th:last-child{text-align:right;width:28%}
+td{padding:8px 2px;border-bottom:1px solid #ffffff12}
+.name{font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px;overflow:hidden}
+.name span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank{color:#71829b;font-size:12px;width:14px;flex-shrink:0;text-align:right}
+#players input{width:100%;max-width:88px;text-align:center;font-size:19px}
+td:nth-child(2){text-align:center}
+td:last-child{text-align:right}
+.total{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.track{height:4px;background:#304361;border-radius:5px;margin:5px 0 0 auto;width:85%;overflow:hidden}
+.bar{height:100%;background:#56d9c2;border-radius:5px;transition:width .2s}
+.rest{color:#ff6b7a;font-size:11px;font-weight:700;margin-top:3px;white-space:nowrap}
+.rest.ok{color:#56d9c2}
+.name{cursor:pointer;user-select:none;-webkit-user-select:none}
+.bust{display:none;font-size:10px;font-weight:800;background:#e5484d;color:#fff;border-radius:5px;padding:1px 5px;flex-shrink:0}
+tr.sauté .bust{display:inline-block}
+tr.sauté td{background:#ff5a5f12}
+tr.sauté input{color:#ff8a94;border-color:#7a3340}
+.lead .total{color:#ffcb45}
+.lead .bar{background:#ffcb45}
+#status{text-align:center;color:#b1c2d9;font-size:13px;margin:5px 0 12px}
+#win{background:#ffcb4520;border:1px solid #ffcb4560;color:#ffda79;text-align:center;border-radius:12px;padding:14px;font-weight:750;margin:12px 0}
+.actions{display:flex;justify-content:space-between;gap:8px}
+.actions button{background:#1d2c46;color:#b9c9df;padding:13px 10px;font-size:13px;flex:1}
+#history{overflow:auto;margin-top:12px;background:#1d2c46;border-radius:12px;padding:10px}
+#history table{table-layout:auto;font-size:13px;white-space:nowrap}
+#history td,#history th{padding:8px;text-align:center;width:auto}
+#history th:first-child,#history td:first-child{text-align:left;position:sticky;left:0;background:#1d2c46}
+#history button{color:#ffcb45;background:transparent;padding:4px}
+#confirm{padding:14px;background:#263853;border-radius:12px;margin-top:12px;font-size:14px;text-align:center}
+#confirm button{padding:10px 14px;margin:10px 4px 0;background:#425678;color:white}
+#confirm button:last-child{background:#c94453}
+</style>
+<section id="game" hidden>
+ <div class="nav">
+  <button id="prev" aria-label="Manche précédente">‹</button>
+  <div id="round"></div>
+  <button id="forward" aria-label="Manche suivante">›</button>
+ </div>
+ <div id="win" hidden></div>
+ <table>
+  <thead><tr><th>Joueur</th><th>Points</th><th>Total</th></tr></thead>
+  <tbody id="players"></tbody>
+ </table>
+ <button class="big" id="next">Manche suivante →</button>
+ <div id="status" aria-live="polite"></div>
+ <div class="actions">
+  <button id="show">Historique</button>
+  <button id="reset">↻ Nouvelle partie</button>
+ </div>
+ <div id="history" hidden></div>
+ <div id="confirm" hidden>Arrêter cette partie et en commencer une nouvelle ?<br>
+  <button id="cancel">Annuler</button><button id="erase">Nouvelle partie</button></div>
+</section>
+</main>
+
+<script>
+{
+const COLORS=['#83bfff','#ffcb45','#66d8cd','#ff91b7','#ff9970','#c2a1ff','#a4df82','#87d9ff','#f7a8ff','#ffd27a','#9ee6b8','#ffb3a1'];
+const MIN=2,MAX=12,KEY='flip7-v2',OLD='flip7-neuf-v1';
+const OLD_NAMES=['Alois','Ahmed','Meselia','Stéphane','Mélanie','Kevin','Estelle','Monique','Nelly'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// état : partie en cours (ou null) + brouillon de l'écran de départ
+let game=null;
+let draft={names:['','','',''],goal:200};
+
+const okRounds=(r,n)=>Array.isArray(r)&&r.length&&r.every(x=>Array.isArray(x)&&x.length===n&&x.every(v=>typeof v==='string'&&/^\d{0,3}$/.test(v)));
+function okGame(g){
+ return g&&Array.isArray(g.names)&&g.names.length>=MIN&&g.names.length<=MAX&&g.names.every(n=>typeof n==='string'&&n)&&okRounds(g.rounds,g.names.length)&&Number.isInteger(g.goal)&&g.goal>0;
+}
+function fixCurrent(g){if(!(Number.isInteger(g.current)&&g.current>=0&&g.current<g.rounds.length))g.current=g.rounds.length-1;return g}
+function loadState(d){
+ if(!d)return false;
+ if(d.game===null||okGame(d.game)){game=d.game?fixCurrent(d.game):null}
+ if(d.draft&&Array.isArray(d.draft.names)&&d.draft.names.length>=MIN&&d.draft.names.length<=MAX)draft={names:d.draft.names.map(n=>String(n).slice(0,20)),goal:Number(d.draft.goal)||200};
+ return true;
+}
+try{
+ if(!loadState(JSON.parse(localStorage.getItem(KEY)))){
+  // reprise de la partie commencée avec l'ancienne version
+  const o=JSON.parse(localStorage.getItem(OLD));
+  if(o&&okRounds(o.rounds,9)){game=fixCurrent({names:OLD_NAMES.slice(),rounds:o.rounds,current:o.current,goal:200});draft={names:OLD_NAMES.slice(),goal:200}}
+ }
+}catch(e){}
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify({game,draft}))}catch(e){}
+ window.claude?.hot?.snapshot?.(()=>({game,draft,view:$('setup').hidden?'game':'setup'}));
+}
+
+/* ---------- Écran de départ ---------- */
+function drawSetup(){
+ const n=draft.names.length;
+ $('nb').textContent=n;
+ $('minus').disabled=n<=MIN;$('plus').disabled=n>=MAX;
+ $('who').innerHTML=draft.names.map((v,i)=>`<div class="who"><span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${i+1}</span><input id="who${i}" maxlength="20" placeholder="Joueur ${i+1}" autocomplete="off" autocapitalize="words" enterkeyhint="${i===n-1?'done':'next'}" value="${esc(v)}" aria-label="Prénom du joueur ${i+1}"></div>`).join('');
+ draft.names.forEach((_,i)=>{
+  const f=$('who'+i);
+  f.addEventListener('input',()=>{draft.names[i]=f.value;$('setupMsg').textContent='';save()});
+  f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i<n-1?$('who'+(i+1)).focus():f.blur()}});
+ });
+ $('goalIn').value=draft.goal;
+ $('goalTag').textContent='Objectif '+draft.goal+' pts';
+ $('resume').hidden=!game;
+}
+function showSetup(){$('game').hidden=true;$('setup').hidden=false;$('setupMsg').textContent='';drawSetup();save();scrollTo(0,0)}
+$('minus').onclick=()=>{if(draft.names.length>MIN){draft.names.pop();drawSetup();save()}};
+$('plus').onclick=()=>{if(draft.names.length<MAX){draft.names.push('');drawSetup();save();$('who'+(draft.names.length-1)).focus()}};
+$('goalIn').addEventListener('input',e=>{const f=e.target;f.value=f.value.replace(/\D/g,'').slice(0,4);draft.goal=Number(f.value)||0;$('goalTag').textContent='Objectif '+(draft.goal||'–')+' pts';save()});
+$('resume').onclick=()=>showGame();
+$('go').onclick=()=>{
+ const names=draft.names.map((n,i)=>n.trim()||'Joueur '+(i+1));
+ const low=names.map(n=>n.toLowerCase());
+ const dup=low.findIndex((n,i)=>low.indexOf(n)!==i);
+ if(dup>=0){$('setupMsg').textContent='Deux joueurs s’appellent « '+names[dup]+' ». Ajoute une initiale pour les distinguer.';$('who'+dup).focus();return}
+ if(!draft.goal){$('setupMsg').textContent='Indique le nombre de points pour gagner.';$('goalIn').focus();return}
+ draft.names=names.slice();
+ game={names,goal:draft.goal,rounds:[names.map(()=>'')],current:0};
+ showGame();
+ $('score0').focus();
+};
+
+/* ---------- Partie ---------- */
+let fields=[];
+function buildGame(){
+ const {names}=game;
+ $('players').innerHTML=names.map((n,i)=>`<tr>
+<td><div class="name" id="name${i}" role="button" aria-label="${esc(n)} a sauté"><span class="rank" id="rank${i}"></span><span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${esc(n[0].toUpperCase())}</span><span class="bust">SAUTÉ</span><span>${esc(n)}</span></div></td>
+<td><input id="score${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="–" aria-label="Score de ${esc(n)}" enterkeyhint="${i===names.length-1?'done':'next'}" autocomplete="off"></td>
+<td id="total${i}"><div class="total">0</div><div class="track"><div class="bar"></div></div><div class="rest"></div></td></tr>`).join('');
+ fields=names.map((_,i)=>$('score'+i));
+ fields.forEach((f,i)=>{
+  f.addEventListener('focus',()=>f.select());
+  f.addEventListener('input',()=>{
+   f.value=f.value.replace(/\D/g,'').slice(0,3);
+   game.rounds[game.current][i]=f.value;
+   update();save();
+  });
+  f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i<fields.length-1?fields[i+1].focus():f.blur()}});
+  // toucher le prénom = le joueur a sauté (0) ; retoucher = annuler
+  $('name'+i).addEventListener('click',()=>{
+   const r=game.rounds[game.current];
+   r[i]=r[i]==='0'?'':'0';
+   f.value=r[i];
+   update();save();
+  });
+ });
+}
+function showGame(){
+ $('setup').hidden=true;$('game').hidden=false;
+ $('history').hidden=true;$('show').textContent='Historique';$('confirm').hidden=true;
+ $('goalTag').textContent='Objectif '+game.goal+' pts';
+ buildGame();render();scrollTo(0,0);
+}
+const totals=()=>game.names.map((_,i)=>game.rounds.reduce((s,r)=>s+Number(r[i]),0));
+function update(){
+ const {names,rounds,current,goal}=game,N=names.length;
+ const scores=totals(),best=Math.max(...scores);
+ const order=scores.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]);
+ let rank=0;
+ order.forEach(([s,i],k)=>{if(k===0||order[k-1][0]!==s)rank=k+1;$('rank'+i).textContent=s>0?rank:''});
+ scores.forEach((s,i)=>{
+  const cell=$('total'+i);
+  cell.classList.toggle('lead',s===best&&s>0);
+  cell.querySelector('.total').textContent=s;
+  cell.querySelector('.bar').style.width=Math.min(100,s/goal*100)+'%';
+  const rest=cell.querySelector('.rest');
+  rest.textContent=s>=goal?'✓ '+goal+' atteint':'encore '+(goal-s);
+  rest.classList.toggle('ok',s>=goal);
+  cell.parentElement.classList.toggle('sauté',rounds[current][i]==='0');
+ });
+ const count=rounds[current].filter(v=>v!=='').length;
+ const ended=best>=goal&&rounds.every(r=>r.every(v=>v!==''));
+ $('win').hidden=!ended;
+ if(ended)$('win').textContent='🏆 '+names.filter((_,i)=>scores[i]===best).join(' et ')+' gagne avec '+best+' points !';
+ $('round').textContent='Manche '+(current+1)+' / '+rounds.length;
+ $('prev').disabled=current===0;
+ $('forward').disabled=current===rounds.length-1;
+ const last=current===rounds.length-1;
+ $('next').disabled=ended&&last;
+ $('next').textContent=ended&&last?'Partie terminée':!last?'Voir la manche suivante →':'Manche suivante →';
+ $('status').textContent=ended?'Partie terminée !':count<N?`${count}/${N} scores saisis · Touche un prénom si le joueur a sauté.`:'Tous les scores de cette manche sont saisis.';
+ if(!$('history').hidden)historyView();
+}
+function render(){fields.forEach((f,i)=>f.value=game.rounds[game.current][i]);update();save()}
+function go(i){game.current=i;render()}
+$('prev').onclick=()=>go(game.current-1);
+$('forward').onclick=()=>go(game.current+1);
+$('next').onclick=()=>{
+ const r=game.rounds[game.current],missing=r.findIndex(v=>v==='');
+ if(missing>=0){fields[missing].focus();$('status').textContent='Il manque le score de '+game.names[missing]+'.';return}
+ if(game.current===game.rounds.length-1)game.rounds.push(game.names.map(()=>''));
+ go(game.current+1);
+ fields[0].focus();
+};
+function historyView(){
+ const scores=totals();
+ $('history').innerHTML='<table><thead><tr><th>Joueur</th>'+game.rounds.map((_,i)=>`<th><button data-round="${i}">M${i+1}</button></th>`).join('')+'<th>Total</th></tr></thead><tbody>'+game.names.map((n,i)=>`<tr><td>${esc(n)}</td>${game.rounds.map(r=>`<td>${r[i]||'–'}</td>`).join('')}<td><b>${scores[i]}</b></td></tr>`).join('')+'</tbody></table>';
+ $('history').querySelectorAll('button').forEach(b=>b.onclick=()=>{go(Number(b.dataset.round));$('round').scrollIntoView({behavior:'smooth',block:'center'})});
+}
+$('show').onclick=()=>{
+ $('history').hidden=!$('history').hidden;
+ $('show').textContent=$('history').hidden?'Historique':'Fermer l’historique';
+ if(!$('history').hidden)historyView();
+};
+// Nouvelle partie : on garde les mêmes prénoms et l'objectif, modifiables
+$('reset').onclick=()=>$('confirm').hidden=false;
+$('cancel').onclick=()=>$('confirm').hidden=true;
+$('erase').onclick=()=>{
+ draft={names:game.names.slice(),goal:game.goal};
+ game=null;showSetup();
+};
+
+function start(d){
+ if(d&&d.draft)loadState(d);
+ if(game&&d?.view!=='setup')showGame();else showSetup();
+}
+const h=window.claude?.hot;
+if(h?.ready)h.ready(start);else start(null);
+// icône iPhone (PNG dessiné sur place)
+try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#ffcb45';x.fillRect(0,0,180,180);x.fillStyle='#101b30';x.font='italic 900 120px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('7',90,98);$('ati').href=c.toDataURL('image/png')}catch(e){}
+// mode hors ligne
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
