@@ -223,7 +223,7 @@ function drawSetup(){
 }
 function showSetup(){$('game').hidden=true;$('setup').hidden=false;$('setupMsg').textContent='';drawSetup();save();scrollTo(0,0)}
 $('minus').onclick=()=>{if(draft.names.length>MIN){draft.names.pop();drawSetup();save()}};
-$('plus').onclick=()=>{if(draft.names.length<MAX){draft.names.push('');drawSetup();save();$('who'+(draft.names.length-1)).focus()}};
+$('plus').onclick=()=>{if(draft.names.length<MAX){draft.names.push('');drawSetup();save()}};
 $('goalIn').addEventListener('input',e=>{const f=e.target;f.value=f.value.replace(/\D/g,'').slice(0,4);draft.goal=Number(f.value)||0;$('goalTag').textContent='Objectif '+(draft.goal||'–')+' pts';save()});
 $('resume').onclick=()=>showGame();
 $('go').onclick=()=>{
