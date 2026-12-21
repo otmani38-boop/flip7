@@ -1,5 +1,5 @@
-const CACHE = 'flip7-v2';
-const FILES = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE = 'flip7-v3';
+const FILES = ['./', './index.html', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
