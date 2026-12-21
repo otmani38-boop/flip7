@@ -236,7 +236,6 @@ $('go').onclick=()=>{
  game={names,goal:draft.goal,rounds:[names.map(()=>'')],current:0};
  session={scale:draft.scale.slice(),games:[]};
  showGame();
- $('score0').focus();
 };
 
 /* ---------- Partie ---------- */
@@ -329,13 +328,13 @@ $('next').onclick=()=>{
   // partie terminée : on l'ajoute à la session et on relance avec les mêmes joueurs
   session.games.push(sc);
   game={names:game.names,goal:game.goal,rounds:[game.names.map(()=>'')],current:0};
-  showGame();fields[0].focus();return;
+  document.activeElement?.blur();showGame();return;
  }
  const r=game.rounds[game.current],missing=r.findIndex(v=>v==='');
  if(missing>=0){fields[missing].focus();$('status').textContent='Il manque le score de '+game.names[missing]+'.';return}
  if(game.current===game.rounds.length-1)game.rounds.push(game.names.map(()=>''));
+ document.activeElement?.blur();
  go(game.current+1);
- fields[0].focus();
 };
 function historyView(){
  const scores=totals();
