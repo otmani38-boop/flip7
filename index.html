@@ -67,7 +67,7 @@ input::placeholder{color:#71829b;font-weight:500}
  <div class="card goalrow"><span>Points pour gagner</span><input id="goalIn" inputmode="numeric" maxlength="4" value="200" aria-label="Points pour gagner"></div>
  <h2>Points de session par partie</h2>
  <div class="card scale" id="scaleBox"></div>
- <div class="hint">Le + ajoute une place (5e, 6e… jusqu'à 8e). Les places sans points marquent 0. En cas d'égalité, les joueurs prennent les points de la meilleure place.</div>
+ <div class="hint">Une case par joueur (8 au maximum). Les places sans points marquent 0. En cas d'égalité, les joueurs prennent les points de la meilleure place.</div>
  <button class="big" id="go">Lancer la session →</button>
  <div id="setupMsg" aria-live="polite"></div>
  <button id="resume" hidden>← Revenir à la session en cours</button>
@@ -173,7 +173,7 @@ let game=null;
 let draft={names:['','','',''],goal:200,scale:[7,5,4,3]};
 // session : plusieurs parties ; games = totaux finaux de chaque partie terminée
 let session=null;
-const okScale=s=>Array.isArray(s)&&s.length>=4&&s.length<=8&&s.every(v=>Number.isInteger(v)&&v>=0&&v<=99);
+const okScale=s=>Array.isArray(s)&&s.length>=1&&s.length<=8&&s.every(v=>Number.isInteger(v)&&v>=0&&v<=99);
 const okSession=(s,n)=>s&&okScale(s.scale)&&Array.isArray(s.games)&&s.games.every(g=>Array.isArray(g)&&g.length===n&&g.every(Number.isInteger));
 // points de session d'une partie : place = 1 + nombre de joueurs strictement devant
 const award=(tot,scale)=>tot.map(s=>scale[tot.filter(x=>x>s).length]||0);
@@ -215,10 +215,12 @@ function drawSetup(){
  });
  $('goalIn').value=draft.goal;
  $('goalTag').textContent='Objectif '+draft.goal+' pts';
- const lab=k=>k?(k+1)+'e':'1er';
- $('scaleBox').innerHTML=draft.scale.map((v,k)=>`<label>${lab(k)}<input id="sc${k}" inputmode="numeric" maxlength="2" placeholder="–" value="${k<4||v?v:''}" aria-label="Points de session pour la place ${lab(k)}"></label>`).join('')+(draft.scale.length<8?`<button class="add" id="scAdd" aria-label="Ajouter la ${lab(draft.scale.length)} place">+</button>`:'');
- if($('scAdd'))$('scAdd').onclick=()=>{draft.scale.push(0);drawSetup();save();$('sc'+(draft.scale.length-1)).focus()};
- draft.scale.forEach((_,k)=>$('sc'+k).addEventListener('input',e=>{const f=e.target;f.value=f.value.replace(/\D/g,'').slice(0,2);draft.scale[k]=Number(f.value)||0;save()}));
+ // une case par place, selon le nombre de joueurs (8 au maximum)
+ const lab=k=>k?(k+1)+'e':'1er',places=Math.min(n,8);
+ while(draft.scale.length<places)draft.scale.push(0);
+ $('scaleBox').style.gridTemplateColumns='repeat('+Math.min(places,4)+',1fr)';
+ $('scaleBox').innerHTML=draft.scale.slice(0,places).map((v,k)=>`<label>${lab(k)}<input id="sc${k}" inputmode="numeric" maxlength="2" placeholder="–" value="${k<4||v?v:''}" aria-label="Points de session pour la place ${lab(k)}"></label>`).join('');
+ draft.scale.slice(0,places).forEach((_,k)=>$('sc'+k).addEventListener('input',e=>{const f=e.target;f.value=f.value.replace(/\D/g,'').slice(0,2);draft.scale[k]=Number(f.value)||0;save()}));
  $('resume').hidden=!game;
 }
 function showSetup(){$('game').hidden=true;$('setup').hidden=false;$('setupMsg').textContent='';drawSetup();save();scrollTo(0,0)}
@@ -234,7 +236,7 @@ $('go').onclick=()=>{
  if(!draft.goal){$('setupMsg').textContent='Indique le nombre de points pour gagner.';$('goalIn').focus();return}
  draft.names=names.slice();
  game={names,goal:draft.goal,rounds:[names.map(()=>'')],current:0};
- session={scale:draft.scale.slice(),games:[]};
+ session={scale:draft.scale.slice(0,Math.min(names.length,8)),games:[]};
  showGame();
 };
 
