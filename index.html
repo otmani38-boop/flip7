@@ -87,6 +87,11 @@ td{padding:8px 2px;border-bottom:1px solid #ffffff12}
 .name span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank{color:#71829b;font-size:12px;width:14px;flex-shrink:0;text-align:right}
 #players input{width:100%;max-width:88px;text-align:center;font-size:19px}
+.pt{display:flex;align-items:center;justify-content:center;gap:5px}
+.pt input{flex:1;min-width:0;max-width:64px!important}
+.sign{flex-shrink:0;width:28px;height:44px;background:#223450;color:#71829b;border:1px solid #40536e;font-size:18px;padding:0}
+.sign.on{background:#c94453;border-color:#c94453;color:#fff}
+#players input.neg{color:#ff8a94}
 td:nth-child(2){text-align:center}
 td:last-child{text-align:right}
 .total{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -178,7 +183,7 @@ const okSession=(s,n)=>s&&okScale(s.scale)&&Array.isArray(s.games)&&s.games.ever
 // points de session d'une partie : place = 1 + nombre de joueurs strictement devant
 const award=(tot,scale)=>tot.map(s=>scale[tot.filter(x=>x>s).length]||0);
 
-const okRounds=(r,n)=>Array.isArray(r)&&r.length&&r.every(x=>Array.isArray(x)&&x.length===n&&x.every(v=>typeof v==='string'&&/^\d{0,3}$/.test(v)));
+const okRounds=(r,n)=>Array.isArray(r)&&r.length&&r.every(x=>Array.isArray(x)&&x.length===n&&x.every(v=>typeof v==='string'&&/^-?\d{0,3}$/.test(v)));
 function okGame(g){
  return g&&Array.isArray(g.names)&&g.names.length>=MIN&&g.names.length<=MAX&&g.names.every(n=>typeof n==='string'&&n)&&okRounds(g.rounds,g.names.length)&&Number.isInteger(g.goal)&&g.goal>0;
 }
@@ -246,14 +251,15 @@ function buildGame(){
  const {names}=game;
  $('players').innerHTML=names.map((n,i)=>`<tr>
 <td><div class="name" id="name${i}" role="button" aria-label="${esc(n)} a sauté"><span class="rank" id="rank${i}"></span><span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${esc(n[0].toUpperCase())}</span><span class="bust">SAUTÉ</span><span>${esc(n)}</span></div></td>
-<td><input id="score${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="–" aria-label="Score de ${esc(n)}" enterkeyhint="${i===names.length-1?'done':'next'}" autocomplete="off"></td>
+<td><div class="pt"><button class="sign" id="sign${i}" aria-label="Score négatif pour ${esc(n)}">−</button><input id="score${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="–" aria-label="Score de ${esc(n)}" enterkeyhint="${i===names.length-1?'done':'next'}" autocomplete="off"></div></td>
 <td id="total${i}"><div class="total">0</div><div class="track"><div class="bar"></div></div><div class="rest"></div></td></tr>`).join('');
  fields=names.map((_,i)=>$('score'+i));
  fields.forEach((f,i)=>{
   f.addEventListener('focus',()=>f.select());
   f.addEventListener('input',()=>{
    f.value=f.value.replace(/\D/g,'').slice(0,3);
-   game.rounds[game.current][i]=f.value;
+   const neg=game.rounds[game.current][i].startsWith('-');
+   game.rounds[game.current][i]=(neg?'-':'')+f.value;
    update();save();
   });
   f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i<fields.length-1?fields[i+1].focus():f.blur()}});
@@ -262,6 +268,13 @@ function buildGame(){
    const r=game.rounds[game.current];
    r[i]=r[i]==='0'?'':'0';
    f.value=r[i];
+   update();save();
+  });
+  // bouton − : passe le score de la manche en négatif (ou l'inverse)
+  $('sign'+i).addEventListener('click',()=>{
+   const r=game.rounds[game.current];
+   r[i]=r[i].startsWith('-')?r[i].slice(1):(r[i]==='0'?'-':'-'+r[i]);
+   f.value=r[i].replace('-','');
    update();save();
   });
  });
@@ -273,7 +286,7 @@ function showGame(){
  $('goalTag').textContent='Objectif '+game.goal+' pts';
  buildGame();render();scrollTo(0,0);
 }
-const totals=()=>game.names.map((_,i)=>game.rounds.reduce((s,r)=>s+Number(r[i]),0));
+const totals=()=>game.names.map((_,i)=>game.rounds.reduce((s,r)=>s+(parseInt(r[i])||0),0));
 function update(){
  const {names,rounds,current,goal}=game,N=names.length;
  const scores=totals(),best=Math.max(...scores);
@@ -284,14 +297,16 @@ function update(){
   const cell=$('total'+i);
   cell.classList.toggle('lead',s===best&&s>0);
   cell.querySelector('.total').textContent=s;
-  cell.querySelector('.bar').style.width=Math.min(100,s/goal*100)+'%';
+  cell.querySelector('.bar').style.width=Math.max(0,Math.min(100,s/goal*100))+'%';
   const rest=cell.querySelector('.rest');
   rest.textContent=s>=goal?'✓ '+goal+' atteint':'encore '+(goal-s);
   rest.classList.toggle('ok',s>=goal);
   cell.parentElement.classList.toggle('sauté',rounds[current][i]==='0');
+  const neg=rounds[current][i].startsWith('-');
+  $('sign'+i).classList.toggle('on',neg);$('score'+i).classList.toggle('neg',neg);
  });
- const count=rounds[current].filter(v=>v!=='').length;
- const ended=best>=goal&&rounds.every(r=>r.every(v=>v!==''));
+ const count=rounds[current].filter(v=>v!==''&&v!=='-').length;
+ const ended=best>=goal&&rounds.every(r=>r.every(v=>v!==''&&v!=='-'));
  $('win').hidden=!ended;
  if(ended){
   const pts=award(scores,session.scale);
@@ -309,7 +324,7 @@ function update(){
  $('status').textContent=ended?'Partie terminée !':count<N?`${count}/${N} scores saisis · Touche un prénom si le joueur a sauté.`:'Tous les scores de cette manche sont saisis.';
  if(!$('history').hidden)historyView();
 }
-function render(){fields.forEach((f,i)=>f.value=game.rounds[game.current][i]);update();save()}
+function render(){fields.forEach((f,i)=>f.value=game.rounds[game.current][i].replace('-',''));update();save()}
 function go(i){game.current=i;render()}
 $('prev').onclick=()=>go(game.current-1);
 $('forward').onclick=()=>go(game.current+1);
@@ -325,14 +340,14 @@ function drawSession(current){
  $('session').innerHTML=h;
 }
 $('next').onclick=()=>{
- const sc=totals(),done=Math.max(...sc)>=game.goal&&game.rounds.every(r=>r.every(v=>v!==''));
+ const sc=totals(),done=Math.max(...sc)>=game.goal&&game.rounds.every(r=>r.every(v=>v!==''&&v!=='-'));
  if(done&&game.current===game.rounds.length-1){
   // partie terminée : on l'ajoute à la session et on relance avec les mêmes joueurs
   session.games.push(sc);
   game={names:game.names,goal:game.goal,rounds:[game.names.map(()=>'')],current:0};
   document.activeElement?.blur();showGame();return;
  }
- const r=game.rounds[game.current],missing=r.findIndex(v=>v==='');
+ const r=game.rounds[game.current],missing=r.findIndex(v=>v===''||v==='-');
  if(missing>=0){fields[missing].focus();$('status').textContent='Il manque le score de '+game.names[missing]+'.';return}
  if(game.current===game.rounds.length-1)game.rounds.push(game.names.map(()=>''));
  document.activeElement?.blur();
@@ -340,7 +355,7 @@ $('next').onclick=()=>{
 };
 function historyView(){
  const scores=totals();
- $('history').innerHTML='<table><thead><tr><th>Joueur</th>'+game.rounds.map((_,i)=>`<th><button data-round="${i}">M${i+1}</button></th>`).join('')+'<th>Total</th></tr></thead><tbody>'+game.names.map((n,i)=>`<tr><td>${esc(n)}</td>${game.rounds.map(r=>`<td>${r[i]||'–'}</td>`).join('')}<td><b>${scores[i]}</b></td></tr>`).join('')+'</tbody></table>';
+ $('history').innerHTML='<table><thead><tr><th>Joueur</th>'+game.rounds.map((_,i)=>`<th><button data-round="${i}">M${i+1}</button></th>`).join('')+'<th>Total</th></tr></thead><tbody>'+game.names.map((n,i)=>`<tr><td>${esc(n)}</td>${game.rounds.map(r=>`<td>${r[i]&&r[i]!=='-'?r[i]:'–'}</td>`).join('')}<td><b>${scores[i]}</b></td></tr>`).join('')+'</tbody></table>';
  $('history').querySelectorAll('button').forEach(b=>b.onclick=()=>{go(Number(b.dataset.round));$('round').scrollIntoView({behavior:'smooth',block:'center'})});
 }
 $('show').onclick=()=>{
