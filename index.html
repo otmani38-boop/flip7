@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Flip 7">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" id="ati" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:search" content="Feuille de score pour le jeu de cartes Flip 7, pensée pour le téléphone. On choisit le nombre de joueurs et leurs prénoms, puis on saisit les points de chaque joueur à chaque manche et les totaux s'additionnent automatiquement jusqu'à l'objectif. Thème sombre bleu nuit et jaune, avec classement, historique des manches et barre de progression par joueur.">
 <style>
 *{box-sizing:border-box}
@@ -46,6 +46,12 @@ input::placeholder{color:#71829b;font-weight:500}
 .who input{flex:1;padding:0 12px;text-align:left}
 .goalrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .goalrow input{width:100px;text-align:center}
+.scale{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.scale label{display:grid;gap:5px;color:#97abc7;font-size:12px;font-weight:700}
+.scale input{width:100%;text-align:center}
+.scale .add{height:44px;align-self:end;background:transparent;border:1.5px dashed #40536e;color:#97abc7;font-size:22px;border-radius:10px}
+.scale .add:active{border-color:#ffcb45;color:#ffcb45}
+.hint{color:#71829b;font-size:12px;margin:8px 2px 0}
 #setupMsg{color:#ff9aa6;text-align:center;font-size:13px;min-height:18px}
 #resume{width:100%;background:#1d2c46;color:#b9c9df;padding:13px;font-size:14px}
 </style>
@@ -59,9 +65,12 @@ input::placeholder{color:#71829b;font-weight:500}
  <div id="who"></div>
  <h2>Objectif</h2>
  <div class="card goalrow"><span>Points pour gagner</span><input id="goalIn" inputmode="numeric" maxlength="4" value="200" aria-label="Points pour gagner"></div>
- <button class="big" id="go">C'est parti →</button>
+ <h2>Points de session par partie</h2>
+ <div class="card scale" id="scaleBox"></div>
+ <div class="hint">Le + ajoute une place (5e, 6e… jusqu'à 8e). Les places sans points marquent 0. En cas d'égalité, les joueurs prennent les points de la meilleure place.</div>
+ <button class="big" id="go">Lancer la session →</button>
  <div id="setupMsg" aria-live="polite"></div>
- <button id="resume" hidden>← Revenir à la partie en cours</button>
+ <button id="resume" hidden>← Revenir à la session en cours</button>
 </section>
 
 <style>
@@ -101,11 +110,33 @@ tr.sauté input{color:#ff8a94;border-color:#7a3340}
 #history td,#history th{padding:8px;text-align:center;width:auto}
 #history th:first-child,#history td:first-child{text-align:left;position:sticky;left:0;background:#1d2c46}
 #history button{color:#ffcb45;background:transparent;padding:4px}
-#confirm{padding:14px;background:#263853;border-radius:12px;margin-top:12px;font-size:14px;text-align:center}
-#confirm button{padding:10px 14px;margin:10px 4px 0;background:#425678;color:white}
-#confirm button:last-child{background:#c94453}
+#confirm{position:fixed;inset:0;z-index:10;background:#050b16cc;display:grid;place-items:center;padding:20px}
+#confirm[hidden]{display:none}
+#confirm .box{background:#1d2c46;border:1px solid #40536e;border-radius:18px;padding:20px;max-width:360px;width:100%;text-align:center}
+#confirm .box b{display:block;font-size:19px;margin-bottom:8px}
+#confirm .box p{color:#b9c9df;font-size:14px;margin:0 0 16px}
+#confirm .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#confirm button{padding:13px;background:#304361;color:white}
+#confirm #erase{background:#c94453}
+#sessTag{color:#97abc7;font-size:13px;font-weight:700;margin:-6px 2px 10px}
+#sessTag b{color:#ffcb45}
+#win .pts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+#win .pts span{background:#ffcb4526;color:#ffe3a0;border-radius:8px;padding:4px 8px;font-size:13px}
+#session{background:#1d2c46;border-radius:15px;padding:12px 14px;margin-top:14px}
+#session h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline}
+#session h3 small{color:#97abc7;font-size:12px;font-weight:600}
+.srow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #ffffff12;font-size:15px}
+.srow:last-child{border-bottom:0}
+.srow .sr{width:18px;color:#71829b;font-size:12px;text-align:right}
+.srow .sn{flex:1;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .sw{color:#97abc7;font-size:12px}
+.srow .sp{font-weight:900;font-size:18px;min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.srow.top .sp{color:#ffcb45}
+.srow .plus{color:#56d9c2;font-size:11px;font-weight:800}
+#session .empty{color:#71829b;font-size:13px}
 </style>
 <section id="game" hidden>
+ <div id="sessTag"></div>
  <div class="nav">
   <button id="prev" aria-label="Manche précédente">‹</button>
   <div id="round"></div>
@@ -120,11 +151,12 @@ tr.sauté input{color:#ff8a94;border-color:#7a3340}
  <div id="status" aria-live="polite"></div>
  <div class="actions">
   <button id="show">Historique</button>
-  <button id="reset">↻ Nouvelle partie</button>
+  <button id="reset">↻ Nouvelle session</button>
  </div>
  <div id="history" hidden></div>
- <div id="confirm" hidden>Arrêter cette partie et en commencer une nouvelle ?<br>
-  <button id="cancel">Annuler</button><button id="erase">Nouvelle partie</button></div>
+ <div id="confirm" hidden role="dialog" aria-modal="true"><div class="box"><b>Nouvelle session ?</b><p>La partie en cours et tout le classement de la session seront effacés. Cette action est définitive.</p>
+  <div class="btns"><button id="cancel">Annuler</button><button id="erase">Oui, nouvelle session</button></div></div></div>
+ <div id="session"></div>
 </section>
 </main>
 
@@ -138,7 +170,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 // état : partie en cours (ou null) + brouillon de l'écran de départ
 let game=null;
-let draft={names:['','','',''],goal:200};
+let draft={names:['','','',''],goal:200,scale:[7,5,4,3]};
+// session : plusieurs parties ; games = totaux finaux de chaque partie terminée
+let session=null;
+const okScale=s=>Array.isArray(s)&&s.length>=4&&s.length<=8&&s.every(v=>Number.isInteger(v)&&v>=0&&v<=99);
+const okSession=(s,n)=>s&&okScale(s.scale)&&Array.isArray(s.games)&&s.games.every(g=>Array.isArray(g)&&g.length===n&&g.every(Number.isInteger));
+// points de session d'une partie : place = 1 + nombre de joueurs strictement devant
+const award=(tot,scale)=>tot.map(s=>scale[tot.filter(x=>x>s).length]||0);
 
 const okRounds=(r,n)=>Array.isArray(r)&&r.length&&r.every(x=>Array.isArray(x)&&x.length===n&&x.every(v=>typeof v==='string'&&/^\d{0,3}$/.test(v)));
 function okGame(g){
@@ -148,19 +186,20 @@ function fixCurrent(g){if(!(Number.isInteger(g.current)&&g.current>=0&&g.current
 function loadState(d){
  if(!d)return false;
  if(d.game===null||okGame(d.game)){game=d.game?fixCurrent(d.game):null}
- if(d.draft&&Array.isArray(d.draft.names)&&d.draft.names.length>=MIN&&d.draft.names.length<=MAX)draft={names:d.draft.names.map(n=>String(n).slice(0,20)),goal:Number(d.draft.goal)||200};
+ if(d.draft&&Array.isArray(d.draft.names)&&d.draft.names.length>=MIN&&d.draft.names.length<=MAX)draft={names:d.draft.names.map(n=>String(n).slice(0,20)),goal:Number(d.draft.goal)||200,scale:okScale(d.draft.scale)?d.draft.scale.slice():[7,5,4,3]};
+ session=game&&okSession(d.session,game.names.length)?d.session:(game?{scale:draft.scale.slice(),games:[]}:null);
  return true;
 }
 try{
  if(!loadState(JSON.parse(localStorage.getItem(KEY)))){
   // reprise de la partie commencée avec l'ancienne version
   const o=JSON.parse(localStorage.getItem(OLD));
-  if(o&&okRounds(o.rounds,9)){game=fixCurrent({names:OLD_NAMES.slice(),rounds:o.rounds,current:o.current,goal:200});draft={names:OLD_NAMES.slice(),goal:200}}
+  if(o&&okRounds(o.rounds,9)){game=fixCurrent({names:OLD_NAMES.slice(),rounds:o.rounds,current:o.current,goal:200});draft={names:OLD_NAMES.slice(),goal:200,scale:[7,5,4,3]};session={scale:[7,5,4,3],games:[]}}
  }
 }catch(e){}
 function save(){
- try{localStorage.setItem(KEY,JSON.stringify({game,draft}))}catch(e){}
- window.claude?.hot?.snapshot?.(()=>({game,draft,view:$('setup').hidden?'game':'setup'}));
+ try{localStorage.setItem(KEY,JSON.stringify({game,draft,session}))}catch(e){}
+ window.claude?.hot?.snapshot?.(()=>({game,draft,session,view:$('setup').hidden?'game':'setup'}));
 }
 
 /* ---------- Écran de départ ---------- */
@@ -176,6 +215,10 @@ function drawSetup(){
  });
  $('goalIn').value=draft.goal;
  $('goalTag').textContent='Objectif '+draft.goal+' pts';
+ const lab=k=>k?(k+1)+'e':'1er';
+ $('scaleBox').innerHTML=draft.scale.map((v,k)=>`<label>${lab(k)}<input id="sc${k}" inputmode="numeric" maxlength="2" placeholder="–" value="${k<4||v?v:''}" aria-label="Points de session pour la place ${lab(k)}"></label>`).join('')+(draft.scale.length<8?`<button class="add" id="scAdd" aria-label="Ajouter la ${lab(draft.scale.length)} place">+</button>`:'');
+ if($('scAdd'))$('scAdd').onclick=()=>{draft.scale.push(0);drawSetup();save();$('sc'+(draft.scale.length-1)).focus()};
+ draft.scale.forEach((_,k)=>$('sc'+k).addEventListener('input',e=>{const f=e.target;f.value=f.value.replace(/\D/g,'').slice(0,2);draft.scale[k]=Number(f.value)||0;save()}));
  $('resume').hidden=!game;
 }
 function showSetup(){$('game').hidden=true;$('setup').hidden=false;$('setupMsg').textContent='';drawSetup();save();scrollTo(0,0)}
@@ -191,6 +234,7 @@ $('go').onclick=()=>{
  if(!draft.goal){$('setupMsg').textContent='Indique le nombre de points pour gagner.';$('goalIn').focus();return}
  draft.names=names.slice();
  game={names,goal:draft.goal,rounds:[names.map(()=>'')],current:0};
+ session={scale:draft.scale.slice(),games:[]};
  showGame();
  $('score0').focus();
 };
@@ -222,6 +266,7 @@ function buildGame(){
  });
 }
 function showGame(){
+ if(!session)session={scale:(draft.scale||[7,5,4,3]).slice(),games:[]};
  $('setup').hidden=true;$('game').hidden=false;
  $('history').hidden=true;$('show').textContent='Historique';$('confirm').hidden=true;
  $('goalTag').textContent='Objectif '+game.goal+' pts';
@@ -247,13 +292,19 @@ function update(){
  const count=rounds[current].filter(v=>v!=='').length;
  const ended=best>=goal&&rounds.every(r=>r.every(v=>v!==''));
  $('win').hidden=!ended;
- if(ended)$('win').textContent='🏆 '+names.filter((_,i)=>scores[i]===best).join(' et ')+' gagne avec '+best+' points !';
+ if(ended){
+  const pts=award(scores,session.scale);
+  const byPts=names.map((n,i)=>[n,pts[i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  $('win').innerHTML='🏆 '+esc(names.filter((_,i)=>scores[i]===best).join(' et '))+' gagne avec '+best+' points !'+(byPts.length?'<div class="pts">'+byPts.map(([n,p])=>`<span>${esc(n)} +${p}</span>`).join('')+'</div>':'');
+ }
+ $('sessTag').innerHTML='Session · <b>Partie '+(session.games.length+1)+'</b>';
+ drawSession(ended?award(scores,session.scale):null);
  $('round').textContent='Manche '+(current+1)+' / '+rounds.length;
  $('prev').disabled=current===0;
  $('forward').disabled=current===rounds.length-1;
  const last=current===rounds.length-1;
- $('next').disabled=ended&&last;
- $('next').textContent=ended&&last?'Partie terminée':!last?'Voir la manche suivante →':'Manche suivante →';
+ $('next').disabled=false;
+ $('next').textContent=ended&&last?'Partie suivante →':!last?'Voir la manche suivante →':'Manche suivante →';
  $('status').textContent=ended?'Partie terminée !':count<N?`${count}/${N} scores saisis · Touche un prénom si le joueur a sauté.`:'Tous les scores de cette manche sont saisis.';
  if(!$('history').hidden)historyView();
 }
@@ -261,7 +312,25 @@ function render(){fields.forEach((f,i)=>f.value=game.rounds[game.current][i]);up
 function go(i){game.current=i;render()}
 $('prev').onclick=()=>go(game.current-1);
 $('forward').onclick=()=>go(game.current+1);
+// classement de la session (parties terminées + celle qui vient de finir)
+function drawSession(current){
+ const N=game.names.length,done=session.games.length+(current?1:0);
+ const sum=game.names.map(()=>0),wins=game.names.map(()=>0);
+ session.games.map(g=>award(g,session.scale)).concat(current?[current]:[]).forEach(p=>p.forEach((v,i)=>{sum[i]+=v;if(v===session.scale[0]&&v>0)wins[i]++}));
+ let h='<h3>Classement de la session <small>'+(done?done+' partie'+(done>1?'s':'')+' terminée'+(done>1?'s':''):'aucune partie terminée')+'</small></h3>';
+ if(!done){$('session').innerHTML=h+'<div class="empty">Barème : '+session.scale.map((v,k)=>(k?(k+1)+'e':'1er')+' +'+v).join(' · ')+'. Le classement apparaît à la fin de la première partie.</div>';return}
+ const order=sum.map((s,i)=>i).sort((a,b)=>sum[b]-sum[a]);
+ h+=order.map(i=>{const r=1+sum.filter(x=>x>sum[i]).length;return `<div class="srow${r===1?' top':''}"><span class="sr">${r}</span><span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${esc(game.names[i][0].toUpperCase())}</span><span class="sn">${esc(game.names[i])}</span>${wins[i]?`<span class="sw">🏆×${wins[i]}</span>`:''}${current&&current[i]?`<span class="plus">+${current[i]}</span>`:''}<span class="sp">${sum[i]}</span></div>`}).join('');
+ $('session').innerHTML=h;
+}
 $('next').onclick=()=>{
+ const sc=totals(),done=Math.max(...sc)>=game.goal&&game.rounds.every(r=>r.every(v=>v!==''));
+ if(done&&game.current===game.rounds.length-1){
+  // partie terminée : on l'ajoute à la session et on relance avec les mêmes joueurs
+  session.games.push(sc);
+  game={names:game.names,goal:game.goal,rounds:[game.names.map(()=>'')],current:0};
+  showGame();fields[0].focus();return;
+ }
  const r=game.rounds[game.current],missing=r.findIndex(v=>v==='');
  if(missing>=0){fields[missing].focus();$('status').textContent='Il manque le score de '+game.names[missing]+'.';return}
  if(game.current===game.rounds.length-1)game.rounds.push(game.names.map(()=>''));
@@ -281,8 +350,10 @@ $('show').onclick=()=>{
 // Nouvelle partie : on garde les mêmes prénoms et l'objectif, modifiables
 $('reset').onclick=()=>$('confirm').hidden=false;
 $('cancel').onclick=()=>$('confirm').hidden=true;
+$('confirm').onclick=e=>{if(e.target===$('confirm'))$('confirm').hidden=true};
 $('erase').onclick=()=>{
- draft={names:game.names.slice(),goal:game.goal};
+ draft={names:game.names.slice(),goal:game.goal,scale:session.scale.slice()};
+ session=null;
  game=null;showSetup();
 };
 
@@ -292,8 +363,6 @@ function start(d){
 }
 const h=window.claude?.hot;
 if(h?.ready)h.ready(start);else start(null);
-// icône iPhone (PNG dessiné sur place)
-try{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d');x.fillStyle='#ffcb45';x.fillRect(0,0,180,180);x.fillStyle='#101b30';x.font='italic 900 120px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('7',90,98);$('ati').href=c.toDataURL('image/png')}catch(e){}
 // mode hors ligne
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
