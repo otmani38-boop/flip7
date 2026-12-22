@@ -56,6 +56,11 @@ input::placeholder{color:#71829b;font-weight:500}
 #resume{width:100%;background:#1d2c46;color:#b9c9df;padding:13px;font-size:14px}
 </style>
 <section id="setup" hidden>
+ <h2 style="margin-top:0">Rejoindre une session</h2>
+ <div class="card join"><input id="joinIn" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code de la session"><button id="joinBtn">Rejoindre</button></div>
+ <div class="hint">Le code s'affiche sur le téléphone de celui qui note les scores.</div>
+ <div class="or">OU CRÉER UNE SESSION</div>
+ <h2>Nombre de joueurs</h2>
  <div class="card count">
   <button id="minus" aria-label="Un joueur de moins">−</button>
   <div><b id="nb">4</b><small>joueurs</small></div>
@@ -68,6 +73,7 @@ input::placeholder{color:#71829b;font-weight:500}
  <h2>Points de session par partie</h2>
  <div class="card scale" id="scaleBox"></div>
  <div class="hint">Une case par joueur (8 au maximum). Les places sans points marquent 0. En cas d'égalité, les joueurs prennent les points de la meilleure place.</div>
+ <label class="card livesw"><span>Partager la session en direct<small>Les autres suivent les scores sur leur téléphone avec un code</small></span><input type="checkbox" id="liveIn" checked></label>
  <button class="big" id="go">Lancer la session →</button>
  <div id="setupMsg" aria-live="polite"></div>
  <button id="resume" hidden>← Revenir à la session en cours</button>
@@ -139,8 +145,47 @@ tr.sauté input{color:#ff8a94;border-color:#7a3340}
 .srow.top .sp{color:#ffcb45}
 .srow .plus{color:#56d9c2;font-size:11px;font-weight:800}
 #session .empty{color:#71829b;font-size:13px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#101b30;border-radius:10px;padding:3px;margin-bottom:8px}
+.tabs button{background:transparent;color:#97abc7;font-size:13px;padding:8px;border-radius:8px}
+.tabs button.on{background:#304361;color:#fff}
+.srow .d{color:#56d9c2;font-size:11px;font-weight:800}
+.srow .d.m{color:#ff8a94}
+#session .note{color:#71829b;font-size:12px;margin-top:8px}
+/* mode en direct */
+.join{display:flex;gap:8px;align-items:center}
+.join input{flex:1;min-width:0;width:0;text-align:center;letter-spacing:6px;text-transform:uppercase;font-size:20px}
+.join button{background:#304361;color:#fff;padding:0 16px;height:44px}
+.or{display:flex;align-items:center;gap:10px;color:#71829b;font-size:12px;font-weight:700;margin:22px 0 0}
+.or:before,.or:after{content:"";flex:1;height:1px;background:#ffffff1a}
+.livesw{display:flex;align-items:center;gap:12px;margin-top:14px;cursor:pointer}
+.livesw span{flex:1;font-size:15px}
+.livesw small{display:block;color:#97abc7;font-size:12px;margin-top:2px}
+.livesw input{appearance:none;-webkit-appearance:none;width:46px;height:28px;border-radius:14px;background:#40536e;position:relative;border:0;flex-shrink:0;transition:background .2s;margin:0}
+.livesw input:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.livesw input:checked{background:#56d9c2}
+.livesw input:checked:after{left:21px}
+#liveBar{display:flex;align-items:center;gap:10px;background:#16324a;border:1px solid #2a5b73;border-radius:14px;padding:10px 12px;margin-bottom:12px}
+#liveBar[hidden]{display:none}
+#liveBar .dot{width:9px;height:9px;border-radius:50%;background:#56d9c2;box-shadow:0 0 0 4px #56d9c230;flex-shrink:0}
+#liveBar .dot.off{background:#ff9970;box-shadow:0 0 0 4px #ff997030}
+#liveBar .t{flex:1;font-size:13px;color:#b9d8e6;line-height:1.35}
+#liveBar .t b{color:#fff;font-size:14px}
+#liveBar .code{font-weight:900;letter-spacing:3px;color:#ffcb45}
+#liveBar button{background:#ffcb45;color:#182238;padding:8px 12px;font-size:13px;flex-shrink:0}
+body.ro #liveBar{background:#2a2440;border-color:#4b3f73}
+body.ro #liveBar .t{color:#d6cdf0}
+body.ro #liveBar .dot{background:#c2a1ff;box-shadow:0 0 0 4px #c2a1ff30}
+body.ro #liveBar .dot.off{background:#ff9970;box-shadow:0 0 0 4px #ff997030}
+body.ro #liveBar button{background:#3d3560;color:#fff}
+#lock{text-align:center;color:#c9bdf0;font-size:13px;background:#2a2440;border-radius:12px;padding:12px;margin:12px 0}
+body.ro .sign,body.ro #next,body.ro #reset{display:none}
+body.ro #players input{pointer-events:none;background:#ffffff08;border-color:transparent}
+body.ro .name{cursor:default}
+#viewWait .card{text-align:center;padding:26px 16px}
+#viewWait p{color:#b9c9df;font-size:14px;margin:8px 0 0}
 </style>
 <section id="game" hidden>
+ <div id="liveBar" hidden></div>
  <div id="sessTag"></div>
  <div class="nav">
   <button id="prev" aria-label="Manche précédente">‹</button>
@@ -152,6 +197,7 @@ tr.sauté input{color:#ff8a94;border-color:#7a3340}
   <thead><tr><th>Joueur</th><th>Points</th><th>Total</th></tr></thead>
   <tbody id="players"></tbody>
  </table>
+ <div id="lock" hidden>🔒 Seul le créateur de la session peut modifier les scores.<br>Tu peux regarder les manches et l'historique.</div>
  <button class="big" id="next">Manche suivante →</button>
  <div id="status" aria-live="polite"></div>
  <div class="actions">
@@ -162,6 +208,10 @@ tr.sauté input{color:#ff8a94;border-color:#7a3340}
  <div id="confirm" hidden role="dialog" aria-modal="true"><div class="box"><b>Nouvelle session ?</b><p>La partie en cours et tout le classement de la session seront effacés. Cette action est définitive.</p>
   <div class="btns"><button id="cancel">Annuler</button><button id="erase">Oui, nouvelle session</button></div></div></div>
  <div id="session"></div>
+</section>
+<section id="viewWait" hidden>
+ <div class="card"><b id="waitMsg">Connexion à la session…</b><p id="waitSub"></p></div>
+ <button class="big" id="waitQuit" style="background:#304361;color:#fff">← Retour</button>
 </section>
 </main>
 
@@ -203,7 +253,9 @@ try{
  }
 }catch(e){}
 function save(){
+ if(RO)return; // spectateur : on ne touche pas à la partie enregistrée sur ce téléphone
  try{localStorage.setItem(KEY,JSON.stringify({game,draft,session}))}catch(e){}
+ publishState();
  window.claude?.hot?.snapshot?.(()=>({game,draft,session,view:$('setup').hidden?'game':'setup'}));
 }
 
@@ -242,6 +294,7 @@ $('go').onclick=()=>{
  draft.names=names.slice();
  game={names,goal:draft.goal,rounds:[names.map(()=>'')],current:0};
  session={scale:draft.scale.slice(0,Math.min(names.length,8)),games:[]};
+ if($('liveIn').checked){session.live=newCode();hostLive()}
  showGame();
 };
 
@@ -254,6 +307,7 @@ function buildGame(){
 <td><div class="pt"><button class="sign" id="sign${i}" aria-label="Score négatif pour ${esc(n)}">−</button><input id="score${i}" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="–" aria-label="Score de ${esc(n)}" enterkeyhint="${i===names.length-1?'done':'next'}" autocomplete="off"></div></td>
 <td id="total${i}"><div class="total">0</div><div class="track"><div class="bar"></div></div><div class="rest"></div></td></tr>`).join('');
  fields=names.map((_,i)=>$('score'+i));
+ if(RO)fields.forEach(f=>{f.readOnly=true;f.tabIndex=-1});
  fields.forEach((f,i)=>{
   f.addEventListener('focus',()=>f.select());
   f.addEventListener('input',()=>{
@@ -265,6 +319,7 @@ function buildGame(){
   f.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i<fields.length-1?fields[i+1].focus():f.blur()}});
   // toucher le prénom = le joueur a sauté (0) ; retoucher = annuler
   $('name'+i).addEventListener('click',()=>{
+   if(RO)return;
    const r=game.rounds[game.current];
    r[i]=r[i]==='0'?'':'0';
    f.value=r[i];
@@ -272,6 +327,7 @@ function buildGame(){
   });
   // bouton − : passe le score de la manche en négatif (ou l'inverse)
   $('sign'+i).addEventListener('click',()=>{
+   if(RO)return;
    const r=game.rounds[game.current];
    r[i]=r[i].startsWith('-')?r[i].slice(1):(r[i]==='0'?'-':'-'+r[i]);
    f.value=r[i].replace('-','');
@@ -281,7 +337,8 @@ function buildGame(){
 }
 function showGame(){
  if(!session)session={scale:(draft.scale||[7,5,4,3]).slice(),games:[]};
- $('setup').hidden=true;$('game').hidden=false;
+ $('setup').hidden=true;$('viewWait').hidden=true;$('game').hidden=false;
+ $('lock').hidden=!RO;drawLive();
  $('history').hidden=true;$('show').textContent='Historique';$('confirm').hidden=true;
  $('goalTag').textContent='Objectif '+game.goal+' pts';
  buildGame();render();scrollTo(0,0);
@@ -321,7 +378,7 @@ function update(){
  const last=current===rounds.length-1;
  $('next').disabled=false;
  $('next').textContent=ended&&last?'Partie suivante →':!last?'Voir la manche suivante →':'Manche suivante →';
- $('status').textContent=ended?'Partie terminée !':count<N?`${count}/${N} scores saisis · Touche un prénom si le joueur a sauté.`:'Tous les scores de cette manche sont saisis.';
+ $('status').textContent=ended?'Partie terminée !':count<N?`${count}/${N} scores saisis`+(RO?'':' · Touche un prénom si le joueur a sauté.'):'Tous les scores de cette manche sont saisis.';
  if(!$('history').hidden)historyView();
 }
 function render(){fields.forEach((f,i)=>f.value=game.rounds[game.current][i].replace('-',''));update();save()}
@@ -329,15 +386,34 @@ function go(i){game.current=i;render()}
 $('prev').onclick=()=>go(game.current-1);
 $('forward').onclick=()=>go(game.current+1);
 // classement de la session (parties terminées + celle qui vient de finir)
+// onglet affiché : points de session (barème) ou points cumulés (points Flip 7)
+let sessTab='pts',lastCur=null;
+const avatar=i=>`<span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${esc(game.names[i][0].toUpperCase())}</span>`;
 function drawSession(current){
- const N=game.names.length,done=session.games.length+(current?1:0);
- const sum=game.names.map(()=>0),wins=game.names.map(()=>0);
- session.games.map(g=>award(g,session.scale)).concat(current?[current]:[]).forEach(p=>p.forEach((v,i)=>{sum[i]+=v;if(v===session.scale[0]&&v>0)wins[i]++}));
- let h='<h3>Classement de la session <small>'+(done?done+' partie'+(done>1?'s':'')+' terminée'+(done>1?'s':''):'aucune partie terminée')+'</small></h3>';
- if(!done){$('session').innerHTML=h+'<div class="empty">Barème : '+session.scale.map((v,k)=>(k?(k+1)+'e':'1er')+' +'+v).join(' · ')+'. Le classement apparaît à la fin de la première partie.</div>';return}
- const order=sum.map((s,i)=>i).sort((a,b)=>sum[b]-sum[a]);
- h+=order.map(i=>{const r=1+sum.filter(x=>x>sum[i]).length;return `<div class="srow${r===1?' top':''}"><span class="sr">${r}</span><span class="avatar" style="color:${COLORS[i]};background:${COLORS[i]}20">${esc(game.names[i][0].toUpperCase())}</span><span class="sn">${esc(game.names[i])}</span>${wins[i]?`<span class="sw">🏆×${wins[i]}</span>`:''}${current&&current[i]?`<span class="plus">+${current[i]}</span>`:''}<span class="sp">${sum[i]}</span></div>`}).join('');
+ lastCur=current;
+ const tabs=`<div class="tabs"><button data-t="pts" class="${sessTab==='pts'?'on':''}">Points de session</button><button data-t="cum" class="${sessTab==='cum'?'on':''}">Points cumulés</button></div>`;
+ let h;
+ if(sessTab==='cum'){
+  // total des points Flip 7 de toutes les parties terminées + la partie en cours
+  const now=totals(),sum=now.slice(),g=session.games.length;
+  session.games.forEach(t=>t.forEach((v,i)=>sum[i]+=v));
+  h='<h3>Classement de la session <small>'+(g?g+' partie'+(g>1?'s':'')+' + en cours':'partie en cours')+'</small></h3>'+tabs;
+  const order=sum.map((s,i)=>i).sort((a,b)=>sum[b]-sum[a]);
+  h+=order.map(i=>{const r=1+sum.filter(x=>x>sum[i]).length;return `<div class="srow${r===1?' top':''}"><span class="sr">${r}</span>${avatar(i)}<span class="sn">${esc(game.names[i])}</span>${now[i]?`<span class="d${now[i]<0?' m':''}">${now[i]>0?'+':''}${now[i]}</span>`:''}<span class="sp">${sum[i]}</span></div>`}).join('');
+  h+='<div class="note">Total des points Flip 7 de toutes les parties de la session, mis à jour à chaque manche. En vert : la partie en cours.</div>';
+ }else{
+  const done=session.games.length+(current?1:0);
+  const sum=game.names.map(()=>0),wins=game.names.map(()=>0);
+  session.games.map(g=>award(g,session.scale)).concat(current?[current]:[]).forEach(p=>p.forEach((v,i)=>{sum[i]+=v;if(v===session.scale[0]&&v>0)wins[i]++}));
+  h='<h3>Classement de la session <small>'+(done?done+' partie'+(done>1?'s':'')+' terminée'+(done>1?'s':''):'aucune partie terminée')+'</small></h3>'+tabs;
+  if(!done)h+='<div class="empty">Barème : '+session.scale.map((v,k)=>(k?(k+1)+'e':'1er')+' +'+v).join(' · ')+'. Le classement apparaît à la fin de la première partie.</div>';
+  else{
+   const order=sum.map((s,i)=>i).sort((a,b)=>sum[b]-sum[a]);
+   h+=order.map(i=>{const r=1+sum.filter(x=>x>sum[i]).length;return `<div class="srow${r===1?' top':''}"><span class="sr">${r}</span>${avatar(i)}<span class="sn">${esc(game.names[i])}</span>${wins[i]?`<span class="sw">🏆×${wins[i]}</span>`:''}${current&&current[i]?`<span class="plus">+${current[i]}</span>`:''}<span class="sp">${sum[i]}</span></div>`}).join('');
+  }
+ }
  $('session').innerHTML=h;
+ $('session').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{sessTab=b.dataset.t;drawSession(lastCur)});
 }
 $('next').onclick=()=>{
  const sc=totals(),done=Math.max(...sc)>=game.goal&&game.rounds.every(r=>r.every(v=>v!==''&&v!=='-'));
@@ -368,14 +444,148 @@ $('reset').onclick=()=>$('confirm').hidden=false;
 $('cancel').onclick=()=>$('confirm').hidden=true;
 $('confirm').onclick=e=>{if(e.target===$('confirm'))$('confirm').hidden=true};
 $('erase').onclick=()=>{
+ if(session.live)endLive();
  draft={names:game.names.slice(),goal:game.goal,scale:session.scale.slice()};
  session=null;
  game=null;showSetup();
 };
 
+/* ---------- Session en direct (relais MQTT public, sans compte) ---------- */
+let RO=false;       // true = ce téléphone regarde la session de quelqu'un d'autre
+let relay=null,viewCode=null,remoteAt=0,pubTimer=null;
+const BROKER='wss://broker.hivemq.com:8884/mqtt',NS='flip7-otm/',VKEY='flip7-view';
+const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),x=>ALPH[x%ALPH.length]).join('');
+const enc=new TextEncoder(),dec=new TextDecoder();
+const mstr=s=>{const b=enc.encode(s);return [b.length>>8,b.length&255,...b]};
+function mpkt(h,body){let n=body.length;const l=[];do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;l.push(d)}while(n>0);const a=new Uint8Array(1+l.length+body.length);a[0]=h;a.set(l,1);a.set(body,1+l.length);return a}
+function connectRelay(code,role,onState){
+ stopRelay();
+ const me=Math.random().toString(36).slice(2,10),T=NS+code;
+ const R={code,role,ok:false,stopped:false,tries:0,people:new Set(),ws:null,timer:0,ping:0};
+ relay=R;
+ R.send=(topic,text,retain)=>{if(!R.ok)return false;try{R.ws.send(mpkt(retain?0x31:0x30,[...mstr(topic),...enc.encode(text)]));return true}catch(e){return false}};
+ R.close=()=>{R.stopped=true;clearTimeout(R.timer);clearInterval(R.ping);try{if(R.ok){R.send(T+'/v/'+me,'',true);R.ws.send(new Uint8Array([0xE0,0]))}R.ws&&R.ws.close()}catch(e){}};
+ function retry(){if(R.stopped)return;clearTimeout(R.timer);R.tries++;R.timer=setTimeout(open,Math.min(15000,1000*R.tries))}
+ function handle(type,qos,p){
+  if(type===2){ // connecté
+   R.ok=true;R.tries=0;
+   R.ws.send(mpkt(0x82,[0,1,...mstr(T+'/v/+'),0,...(role==='view'?[...mstr(T+'/s'),0]:[])]));
+   R.send(T+'/v/'+me,'1',true);
+   clearInterval(R.ping);R.ping=setInterval(()=>{try{R.ws.send(new Uint8Array([0xC0,0]))}catch(e){}},20000);
+   if(role==='host')publishState(true);
+   drawLive();
+  }
+  if(type===3){
+   const tl=(p[0]<<8)|p[1],topic=dec.decode(p.slice(2,2+tl)),body=p.slice(2+tl+(qos?2:0));
+   if(topic.startsWith(T+'/v/')){const id=topic.slice(T.length+3);if(body.length)R.people.add(id);else R.people.delete(id);drawLive()}
+   else if(topic===T+'/s'&&onState){try{onState(JSON.parse(dec.decode(body)))}catch(e){}}
+  }
+ }
+ function open(){
+  if(R.stopped)return;
+  let ws;try{ws=new WebSocket(BROKER,'mqtt')}catch(e){return retry()}
+  R.ws=ws;ws.binaryType='arraybuffer';let buf=new Uint8Array(0);
+  ws.onopen=()=>{ // CONNECT, avec un message « parti » si le téléphone décroche
+   ws.send(mpkt(0x10,[...mstr('MQTT'),4,0x26,0,30,...mstr('f7'+me),...mstr(T+'/v/'+me),0,0]));
+  };
+  ws.onmessage=e=>{
+   const n=new Uint8Array(e.data),b=new Uint8Array(buf.length+n.length);b.set(buf);b.set(n,buf.length);buf=b;
+   for(;;){
+    if(buf.length<2)return;
+    let m=1,len=0,i=1,d;
+    do{if(i>=buf.length)return;d=buf[i++];len+=(d&127)*m;m*=128}while(d&128);
+    if(buf.length<i+len)return;
+    const type=buf[0]>>4,qos=(buf[0]>>1)&3,p=buf.slice(i,i+len);buf=buf.slice(i+len);
+    handle(type,qos,p);
+   }
+  };
+  ws.onclose=()=>{const was=R.ok;R.ok=false;R.people.clear();clearInterval(R.ping);if(was)drawLive();retry()};
+  ws.onerror=()=>{};
+ }
+ open();
+}
+function stopRelay(){if(relay){relay.close();relay=null}}
+// créateur : envoie l'état complet de la session (gardé par le relais pour ceux qui arrivent)
+function publishState(now){
+ if(RO||!relay||relay.role!=='host'||!game||!session||!session.live)return;
+ clearTimeout(pubTimer);
+ const go=()=>relay&&relay.send(NS+session.live+'/s',JSON.stringify({v:1,game,session:{scale:session.scale,games:session.games},t:Date.now()}),true);
+ if(now)go();else pubTimer=setTimeout(go,250);
+}
+function hostLive(){if(session&&session.live)connectRelay(session.live,'host')}
+function endLive(){ // le créateur termine la session : on prévient ceux qui regardent
+ if(relay&&relay.role==='host'){relay.send(NS+session.live+'/s',JSON.stringify({v:1,ended:true,t:Date.now()}),true);setTimeout(stopRelay,300)}
+ else stopRelay();
+}
+function shareLink(){
+ const code=session.live,url=location.origin+location.pathname+'?s='+code;
+ if(navigator.share)navigator.share({title:'Flip 7',text:'Suis les scores en direct (code '+code+') :',url}).catch(()=>{});
+ else{try{navigator.clipboard.writeText(url)}catch(e){}$('status').textContent='Lien copié : '+url}
+}
+function ago(){const s=Math.round((Date.now()-remoteAt)/1000);return s<5?'à l\'instant':s<60?'il y a '+s+' s':'il y a '+Math.round(s/60)+' min'}
+function drawLive(){
+ $('liveBar').hidden=!(RO||(session&&session.live));
+ const ok=relay&&relay.ok;
+ if(RO){
+  $('liveBar').innerHTML=`<span class="dot${ok?'':' off'}"></span><div class="t"><b>Session <span class="code">${esc(viewCode)}</span></b> · ${ok?'en direct':'reconnexion…'}<br>${remoteAt?'Mis à jour '+ago():'En attente des scores…'}</div><button id="quitBtn">Quitter</button>`;
+  $('quitBtn').onclick=leaveView;
+  return;
+ }
+ if(!(session&&session.live))return;
+ const others=ok?Math.max(0,relay.people.size-1):0;
+ $('liveBar').innerHTML=`<span class="dot${ok?'':' off'}"></span><div class="t"><b>${ok?'En direct':'Hors ligne'}</b> · code <span class="code">${session.live}</span><br>${ok?(others?others+' personne'+(others>1?'s':'')+' sui'+(others>1?'vent':'t')+' la session':'Personne ne suit encore la session'):'Les scores partiront dès que le réseau revient'}</div><button id="shareBtn">Partager</button>`;
+ $('shareBtn').onclick=shareLink;
+}
+setInterval(()=>{if(RO&&remoteAt)drawLive()},5000);
+// spectateur
+function enterView(code){
+ code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+ if(code.length!==4){$('setupMsg').textContent='Le code fait 4 caractères.';return}
+ if(session&&session.live===code){showGame();return} // c'est ma propre session
+ if(!RO){stopRelay()}
+ RO=true;viewCode=code;remoteAt=0;document.body.classList.add('ro');
+ try{localStorage.setItem(VKEY,code)}catch(e){}
+ game=null;session=null;
+ $('setup').hidden=true;$('game').hidden=true;$('viewWait').hidden=false;
+ $('waitMsg').textContent='Connexion à la session '+code+'…';$('waitSub').textContent='';
+ drawLive();
+ const t=setTimeout(()=>{if(RO&&!remoteAt&&viewCode===code){$('waitMsg').textContent='Aucune partie trouvée pour le code '+code;$('waitSub').textContent='Vérifie le code. Si le créateur vient de lancer la session, les scores apparaîtront dès qu\'il les note.'}},7000);
+ connectRelay(code,'view',d=>{
+  if(!RO||viewCode!==code)return;
+  if(d&&d.ended){clearTimeout(t);remoteAt=Date.now();game=null;session=null;$('game').hidden=true;$('viewWait').hidden=false;$('waitMsg').textContent='Le créateur a terminé cette session.';$('waitSub').textContent='Demande-lui le nouveau code pour suivre la suivante.';drawLive();return}
+  if(!d||!okGame(d.game)||!d.session||!okSession(d.session,d.game.names.length))return;
+  clearTimeout(t);
+  const follow=!game||game.current>=game.rounds.length-1||game.names.join()!==d.game.names.join()||session.games.length!==d.session.games.length;
+  const keep=game?game.current:0,first=!game||$('game').hidden;
+  game=d.game;session=d.session;remoteAt=Date.now();
+  if(!follow)game.current=Math.min(keep,game.rounds.length-1);
+  if(first)showGame();else{buildGame();render()}
+  drawLive();
+ });
+}
+function leaveView(){
+ stopRelay();RO=false;viewCode=null;remoteAt=0;document.body.classList.remove('ro');
+ try{localStorage.removeItem(VKEY)}catch(e){}
+ game=null;session=null;
+ try{loadState(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+ if(game)showGame();else showSetup();
+ hostLive();
+}
+$('joinBtn').onclick=()=>enterView($('joinIn').value);
+$('joinIn').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4)});
+$('joinIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();enterView(e.target.value)}});
+$('waitQuit').onclick=leaveView;
+
 function start(d){
  if(d&&d.draft)loadState(d);
+ // lien reçu (…?s=CODE) ou session regardée la dernière fois
+ const q=new URLSearchParams(location.search).get('s');
+ if(q){history.replaceState(null,'',location.pathname);enterView(q);return}
+ let v=null;try{v=localStorage.getItem(VKEY)}catch(e){}
+ if(v){enterView(v);return}
  if(game&&d?.view!=='setup')showGame();else showSetup();
+ hostLive();
 }
 const h=window.claude?.hot;
 if(h?.ready)h.ready(start);else start(null);
